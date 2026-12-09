@@ -1,0 +1,59 @@
+import pandas as pd
+import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+
+# 1. Load & Clean Data
+df = pd.read_csv('Churn_Modelling.csv')
+print(f"Dataset Shape: {df.shape}")
+print("Missing Values:\n", df.isnull().sum())
+
+# Drop non-predictive identifier columns for modeling
+df_model = df.drop(['RowNumber', 'CustomerId', 'Surname'], axis=1)
+
+# One-Hot Encode categorical variables (Geography, Gender)
+df_encoded = pd.get_dummies(df_model, columns=['Geography', 'Gender'], drop_first=True)
+
+# 2. Split Features & Target
+X = df_encoded.drop('Exited', axis=1)
+y = df_encoded['Exited']
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+# Scale numerical features for Logistic Regression
+scaler = StandardScaler()
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled = scaler.transform(X_test)
+
+# 3. Model 1: Logistic Regression
+lr_model = LogisticRegression(random_state=42)
+lr_model.fit(X_train_scaled, y_train)
+lr_preds = lr_model.predict(X_test_scaled)
+print(f"\n--- Logistic Regression Accuracy: {accuracy_score(y_test, lr_preds)*100:.2f}% ---")
+
+# 4. Model 2: Random Forest Classifier
+rf_model = RandomForestClassifier(n_estimators=100, random_state=42)
+rf_model.fit(X_train, y_train)
+rf_preds = rf_model.predict(X_test)
+print(f"\n--- Random Forest Accuracy: {accuracy_score(y_test, rf_preds)*100:.2f}% ---")
+print("\nClassification Report (Random Forest):\n", classification_report(y_test, rf_preds))
+
+# 5. Feature Importance (Key Drivers of Churn)
+importances = pd.Series(rf_model.feature_importances_, index=X.columns).sort_values(ascending=False)
+print("\nTop Drivers of Customer Churn:\n", importances.head(5))
+
+# 6. Segment All Customers & Export for Power BI Dashboard
+df['Churn_Probability'] = rf_model.predict_proba(X)[:, 1]
+df['Risk_Segment'] = pd.cut(
+    df['Churn_Probability'],
+    bins=[-0.01, 0.30, 0.70, 1.00],
+    labels=['Low Risk', 'Medium Risk', 'High Risk']
+)
+
+df.to_csv('powerbi_churn_predictions.csv', index=False)
+print("\nSaved 'powerbi_churn_predictions.csv' successfully for Power BI!")
