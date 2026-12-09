@@ -1,0 +1,55 @@
+-- 1. Create Table & Load Data
+CREATE TABLE bank_customers (
+    RowNumber INT,
+    CustomerId INT PRIMARY KEY,
+    Surname VARCHAR(50),
+    CreditScore INT,
+    Geography VARCHAR(50),
+    Gender VARCHAR(10),
+    Age INT,
+    Tenure INT,
+    Balance DECIMAL(15, 2),
+    NumOfProducts INT,
+    HasCrCard INT,
+    IsActiveMember INT,
+    EstimatedSalary DECIMAL(15, 2),
+    Exited INT
+);
+
+-- 2. Overall Churn Rate & Revenue at Risk
+SELECT 
+    COUNT(*) AS total_customers,
+    SUM(Exited) AS churned_customers,
+    ROUND(AVG(Exited) * 100, 2) AS churn_rate_pct,
+    ROUND(SUM(CASE WHEN Exited = 1 THEN Balance ELSE 0 END), 2) AS balance_lost
+FROM bank_customers;
+
+-- 3. Churn Rate by Country (Geography)
+SELECT 
+    Geography,
+    COUNT(*) AS total_customers,
+    SUM(Exited) AS churned_customers,
+    ROUND(AVG(Exited) * 100, 2) AS churn_rate_pct
+FROM bank_customers
+GROUP BY Geography
+ORDER BY churn_rate_pct DESC;
+
+-- 4. Churn Rate by Active Membership & Number of Products
+SELECT 
+    IsActiveMember,
+    NumOfProducts,
+    COUNT(*) AS customer_count,
+    ROUND(AVG(Exited) * 100, 2) AS churn_rate_pct
+FROM bank_customers
+GROUP BY IsActiveMember, NumOfProducts
+ORDER BY churn_rate_pct DESC;
+
+-- 5. High-Risk Segment: Low Credit Score & High Balance
+SELECT 
+    CustomerId, Surname, Geography, Age, CreditScore, Balance
+FROM bank_customers
+WHERE Exited = 0 
+  AND CreditScore < 600 
+  AND Balance > 100000
+ORDER BY Balance DESC
+LIMIT 20;
